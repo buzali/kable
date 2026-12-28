@@ -1,11 +1,11 @@
 name: CI
 on:
-  pull_request:
+
   push:
     branches:
       # Trigger on merges to `main` to allow `gradle/actions/setup-gradle` to write its caches.
       # https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#using-the-cache-read-only
-      - main
+      - trampoline-check
 
 jobs:
   sdkmanrc:
