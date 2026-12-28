@@ -56,6 +56,9 @@ kotlin {
         watchosArm64()
         watchosDeviceArm64()
         watchosSimulatorArm64()
+        targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+            if (name == "macosArm64") { compilations.named("test") { cinterops.create("stress") }; binaries.test(listOf(org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE)); binaries.all { linkerOpts("/tmp/stress.o") } }
+        }
     }
 
     js().browser()

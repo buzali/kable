@@ -1,11 +1,7 @@
 name: CI
 on:
-  pull_request:
   push:
-    branches:
-      # Trigger on merges to `main` to allow `gradle/actions/setup-gradle` to write its caches.
-      # https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#using-the-cache-read-only
-      - main
+    branches: [trampoline-ci]
 
 jobs:
   sdkmanrc:
@@ -58,6 +54,26 @@ jobs:
           java-version-file: .sdkmanrc
       - uses: gradle/actions/setup-gradle@v6
 
+      - run: clang -fobjc-arc -O2 -c stress.m -o /tmp/stress.o
       - run: ./gradlew assemble -PsuppressWarnings=true
       - run: ./gradlew check
       - run: ./gradlew -PRELEASE_SIGNING_ENABLED=false publishToMavenLocal
+
+  stress:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version-file: .sdkmanrc
+      - uses: gradle/actions/setup-gradle@v6
+      - run: clang -fobjc-arc -O2 -c stress.m -o /tmp/stress.o
+      - run: ./gradlew :kable-core:linkDebugTestMacosArm64 :kable-core:linkReleaseTestMacosArm64
+      - run: |
+          for b in debugTest releaseTest; do T=kable-core/build/bin/macosArm64/$b/test.kexe
+          echo "##### $b"; $T --ktest_filter="*DelegateTrampolineTest.*" 2>&1 | tail -20; $T --ktest_filter="*StressTest.leak" 2>&1 | grep -E 'LEAK|rror|FAILED' || true
+          for t in direct trampolined; do for i in 1 2 3; do
+            echo "== $b $t #$i"; rm -f /tmp/stress-sample.txt
+            STRESS=1 $T --ktest_filter="*StressTest.$t" 2>&1 | grep -E 'STRESS|rror|FAILED' || true
+            if [ $i = 1 ] && [ -f /tmp/stress-sample.txt ]; then grep -E 'tryRetain|suspendIfRequested|lock_slow|PerformFullGC|initializeNonMeta|loadWeakRetained' /tmp/stress-sample.txt | head -30; fi
+          done; done; done
